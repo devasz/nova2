@@ -188,6 +188,34 @@ $('launch-app').onclick = () => {
 };
 $('btn-stream-start').onclick = () => streamAction('start');
 $('btn-stream-stop').onclick = () => streamAction('stop');
+
+// ---- R10: generic command palette (POST /api/v1/devices/{id}/cmd)
+async function sendCmd(type, p) {
+  if (!state.device) return;
+  try {
+    await api(`/devices/${state.device.deviceId}/cmd`, {
+      method: 'POST',
+      body: JSON.stringify({ type, p: p || {} }),
+    });
+    showNotice(`cmd ${type} sent`);
+  } catch (e) {
+    showNotice(String(e));
+  }
+}
+for (const b of document.querySelectorAll('[data-cmd]')) {
+  b.onclick = () => {
+    let p = {};
+    try { p = b.dataset.p ? JSON.parse(b.dataset.p) : {}; } catch (_) {}
+    sendCmd(b.dataset.cmd, p);
+  };
+}
+$('send-cmd').onclick = () => {
+  const t = $('cmd-type').value.trim();
+  if (!t) return;
+  let extra = {};
+  try { extra = $('cmd-args').value ? JSON.parse($('cmd-args').value) : {}; } catch (_) {}
+  sendCmd(t, extra.p || extra);
+};
 $('btn-detail-back').onclick = () => { closeWs(); showView('devices'); };
 
 function streamAction(action) {

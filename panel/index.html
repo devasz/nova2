@@ -47,6 +47,22 @@
     <button id="btn-stream-start">Start stream</button>
     <button id="btn-stream-stop">Stop stream</button>
   </div>
+  <div id="cmd-controls">
+    <button data-cmd="overlay.mask" data-p='{"on":true}'>Mask on</button>
+    <button data-cmd="overlay.mask" data-p='{"on":false}'>Mask off</button>
+    <button data-cmd="overlay.black" data-p='{"on":true}'>Black on</button>
+    <button data-cmd="overlay.black" data-p='{"on":false}'>Black off</button>
+    <button data-cmd="overlay.state">Overlay state</button>
+    <button data-cmd="device.info">Device info</button>
+    <button data-cmd="device.battery">Battery</button>
+    <button data-cmd="app.list">Apps</button>
+    <button data-cmd="file.list" data-p='{"path":"/sdcard"}'>/sdcard</button>
+    <button data-cmd="clipboard.get">Clipboard get</button>
+    <button data-cmd="anti_uninstall.status">Anti-uninst</button>
+    <input id="cmd-type" type="text" placeholder="type e.g. device.volume.get">
+    <input id="cmd-args" type="text" placeholder='{"p":{...}}'>
+    <button id="send-cmd">Send cmd</button>
+  </div>
 </section>
 
 <section id="view-enrollments" hidden>
