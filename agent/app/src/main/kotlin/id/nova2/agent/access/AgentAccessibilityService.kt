@@ -1,9 +1,83 @@
 package id.nova2.agent.access
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityService.ScreenshotResult
+import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.SystemClock
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
+/**
+ * Accessibility service declared in the manifest with
+ * `res/xml/accessibility_service_config.xml` (canPerformGestures,
+ * canTakeScreenshot). [instance] is consumed by [AccessibilityDriver].
+ */
 class AgentAccessibilityService : AccessibilityService() {
+
+    companion object {
+        @Volatile
+        var instance: AgentAccessibilityService? = null
+            private set
+    }
+
+    override fun onServiceConnected() {
+        instance = this
+        super.onServiceConnected()
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        instance = null
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        instance = null
+        super.onDestroy()
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
+
+    /** The focused editable node, or null. Used by AccessibilityDriver for Text. */
+    fun focusedEditable(): AccessibilityNodeInfo? {
+        val focused = findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return null
+        return focused.takeIf { it.isEditable }
+    }
+
+    private var lastShotAt = 0L
+
+    /**
+     * Screenshot when projection capture is unavailable (API 30+),
+     * rate-limited to 1/s (CONTRACTS §1 `screenshot` fallback).
+     * Returns null when too soon or unsupported.
+     */
+    suspend fun screenshotFallback(): Bitmap? {
+        if (Build.VERSION.SDK_INT < 30) return null
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastShotAt < 1000) return null
+        lastShotAt = now
+        return suspendCancellableCoroutine { cont ->
+            val dispatched = takeScreenshot(
+                Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: ScreenshotResult) {
+                        val bmp = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                        screenshot.hardwareBuffer.close()
+                        cont.resume(bmp)
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        cont.resume(null)
+                    }
+                },
+            )
+        }
+    }
 }

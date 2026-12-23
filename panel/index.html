@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nova2 Operator Panel</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>nova2 panel</h1>
+  <nav>
+    <button id="nav-devices">Devices</button>
+    <button id="nav-enrollments">Enrollments</button>
+    <button id="nav-audit">Audit</button>
+  </nav>
+</header>
+
+<div id="login-box">
+  <input id="token-input" type="password" placeholder="Operator token" autocomplete="current-password">
+  <button id="login-btn">Login</button>
+  <span id="login-error" class="err" hidden>Token required</span>
+</div>
+
+<main>
+<section id="view-devices">
+  <h2>Devices</h2>
+  <table>
+    <thead><tr><th>Model</th><th>Manufacturer</th><th>sdkInt</th><th>Online</th><th>Enrolled</th><th>RouteGen</th><th>LastSeen</th></tr></thead>
+    <tbody id="device-rows"></tbody>
+  </table>
+</section>
+
+<section id="view-detail" hidden>
+  <button id="btn-detail-back">&larr; Devices</button>
+  <h2 id="detail-title"></h2>
+  <p id="codec-notice" class="notice"></p>
+  <canvas id="screen" width="540" height="1140"></canvas>
+  <div id="input-controls">
+    <button id="btn-back">Back</button>
+    <button id="btn-home">Home</button>
+    <button id="btn-recents">Recents</button>
+    <input id="text-input" type="text" placeholder="Text to send">
+    <button id="send-text">Send text</button>
+    <input id="pkg-input" type="text" placeholder="com.example.app">
+    <button id="launch-app">Launch app</button>
+    <button id="btn-stream-start">Start stream</button>
+    <button id="btn-stream-stop">Stop stream</button>
+  </div>
+</section>
+
+<section id="view-enrollments" hidden>
+  <h2>Pending enrollments</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Device</th><th>Status</th><th>Created</th><th></th><th></th></tr></thead>
+    <tbody id="enroll-rows"></tbody>
+  </table>
+</section>
+
+<section id="view-audit" hidden>
+  <h2>Audit log</h2>
+  <table>
+    <thead><tr><th>Time</th><th>Actor</th><th>Device</th><th>Action</th><th>Detail</th></tr></thead>
+    <tbody id="audit-rows"></tbody>
+  </table>
+</section>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -5,5 +5,6 @@
     <string name="accessibility_desc">Performs operator input on lab test devices.</string>
     <string name="notif_channel_control">Control channel</string>
     <string name="notif_channel_capture">Screen capture</string>
+    <string name="start_service">Start service</string>
     <string name="notif_control_title">Nova2 agent connected</string>
 </resources>

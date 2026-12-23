@@ -1,9 +1,280 @@
 package id.nova2.agent.service
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.projection.MediaProjectionManager
 import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.upokecenter.cbor.CBORObject
+import id.nova2.agent.AgentApp
+import id.nova2.agent.ServiceLocator
+import id.nova2.agent.MainActivity
+import id.nova2.agent.R
+import id.nova2.agent.capture.CaptureSource
+import id.nova2.agent.capture.CaptureState
+import id.nova2.agent.capture.EncodedFrame
+import id.nova2.agent.capture.FrameSink
+import id.nova2.agent.capture.MediaProjectionCapture
+import id.nova2.agent.capture.StreamConfig
+import id.nova2.agent.capture.StreamController
+import id.nova2.agent.input.CommandKind
+import id.nova2.agent.input.GlobalAction
+import id.nova2.agent.input.InputCommand
+import id.nova2.agent.input.InputResult
+import id.nova2.agent.input.InputRouter
+import id.nova2.agent.lifecycle.KeepAliveEngine
+import id.nova2.agent.net.WsGateway
+import id.nova2.agent.telemetry.Ack
+import id.nova2.agent.telemetry.DbPassphrase
+import id.nova2.agent.telemetry.Nova2Db
+import id.nova2.agent.telemetry.Outbox
+import id.nova2.agent.telemetry.RedactedEvent
+import id.nova2.agent.telemetry.SyncWorker
+import id.nova2.agent.telemetry.TelemetrySink
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
+/**
+ * FGS `connectedDevice` (+ `mediaProjection` while capturing): owns the gateway
+ * connection, routes inbound frames to input/capture, flushes the telemetry
+ * outbox. KeepAliveEngine keeps this alive; `device_revoked` tears it down.
+ */
 class AgentForegroundService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var router: InputRouter? = null
+    private var outbox: Outbox? = null
+    private var dbRef: Nova2Db? = null
+    private val capture = AtomicReference<StreamController?>(null)
+    private var captureSource: MediaProjectionCapture? = null
+    private val projectionResult = AtomicReference<Pair<Int, Intent>?>(null)
+    private val frameCounter = AtomicLong(0)
+    private lateinit var gateway: WsGateway
+
+    override fun onCreate() {
+        super.onCreate()
+        gateway = ServiceLocator.gateway
+        createChannels()
+        startForeground(NOTIF_ID, controlNotification())
+        val app = application as AgentApp
+        scope.launch {
+            val db = id.nova2.agent.telemetry.Nova2Db.build(
+                this@AgentForegroundService,
+                DbPassphrase.getOrCreate(ServiceLocator.prefs),
+            )
+            dbRef = db
+            outbox = Outbox(db)
+        }
+        router = InputRouter.default(this)
+        gateway.setListener(listener)
+        gateway.connect(serverUrl())
+        app.appScope.launch {
+            KeepAliveEngine(this@AgentForegroundService, keepAliveConnect()).start()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // MediaProjection consent result forwarded from MainActivity.
+        val act = intent?.action
+        if (intent != null && act == ACTION_PROJECTION) {
+            @Suppress("DEPRECATION")
+            val data: Intent? = intent.getParcelableExtra(EXTRA_DATA)
+            val code = intent.getIntExtra("resultCode", Int.MIN_VALUE)
+            if (data != null && code != Int.MIN_VALUE) projectionResult.set(Pair(code, data))
+        }
+        return START_STICKY
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        stopCapture()
+        gateway.stop()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun keepAliveConnect() = KeepAliveEngine.ConnectTrigger { gateway.connect(serverUrl()) }
+
+    private val listener = object : WsGateway.Listener {
+        override suspend fun helloPayload(): com.upokecenter.cbor.CBORObject? = null
+        override fun onFrame(type: String, p: com.upokecenter.cbor.CBORObject?) {
+            scope.launch { handle(type, p) }
+        }
+    }
+
+    private suspend fun handle(type: String, p: CBORObject?) {
+        when (type) {
+            "stream.start" -> startCapture(p)
+            "stream.stop" -> stopCapture()
+            "input.cmd" -> handleInput(p)
+            "telemetry.ack" -> p?.get("batchId")?.AsString()?.let { outbox?.markSynced(listOf(it)) }
+            "device_revoked" -> {
+                SyncWorker.cancelAll(this)
+                stopCapture()
+                gateway.stop()
+                stopSelf()
+            }
+            "welcome" -> flushTelemetry()
+        }
+    }
+
+    private suspend fun flushTelemetry() {
+        val box = outbox ?: return
+        box.flush(object : TelemetrySink {
+            override suspend fun sendBatch(batchId: String, events: List<RedactedEvent>): Ack? {
+                val arr = CBORObject.NewArray()
+                events.forEach { e ->
+                    val m = CBORObject.NewMap()
+                    m.set("id", CBORObject.FromObject(e.id))
+                    m.set("kind", CBORObject.FromObject(e.kind))
+                    m.set("ts", CBORObject.FromObject(e.ts))
+                    e.pkg?.let { m.set("pkg", CBORObject.FromObject(it)) }
+                    m.set("data", CBORObject.FromJSONString(e.dataJson))
+                    arr.Add(m)
+                }
+                val p = CBORObject.NewMap()
+                p.set("batchId", CBORObject.FromObject(batchId))
+                p.set("events", arr)
+                gateway.send("telemetry.batch", p)
+                return null // real ack arrives via telemetry.ack frame → Outbox.markSynced
+            }
+        })
+    }
+
+    private suspend fun startCapture(p: CBORObject?) {
+        if (capture.get() != null) return
+        val res = projectionResult.get() ?: run {
+            sendProbeReply()
+            return
+        }
+        val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        val projection = mgr.getMediaProjection(res.first, res.second) ?: run {
+            sendProbeReply()
+            return
+        }
+        val metrics = resources.displayMetrics
+        val source = MediaProjectionCapture(
+            this, projection, metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
+        )
+        captureSource = source
+        val ctl = StreamController(source)
+        val cfg = StreamConfig(
+            maxFps = p?.get("maxFps")?.AsInt32() ?: 15,
+            maxBitrateKbps = p?.get("maxBitrateKbps")?.AsInt32() ?: 4000,
+            displayId = p?.get("displayId")?.AsInt32() ?: 0,
+        )
+        ctl.start(cfg, sink = FrameSink { key, ts, bytes ->
+            val m = CBORObject.NewMap()
+            m.set("f", CBORObject.FromObject(frameCounter.getAndIncrement()))
+            m.set("key", CBORObject.FromObject(key))
+            m.set("ts", CBORObject.FromObject(ts))
+            m.set("b", CBORObject.FromObject(bytes))
+            gateway.send("stream.frame", m)
+        })
+        capture.set(ctl)
+        // Elevate FGS type to include mediaProjection while active (API 29+).
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            startForeground(
+                NOTIF_ID, captureNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+            )
+        }
+    }
+
+    private suspend fun sendProbeReply() {
+        val capsSet = router?.capabilities() ?: emptySet()
+        val caps = CBORObject.NewMap()
+        caps.set("a11y", CBORObject.FromObject(capsSet.contains(CommandKind.TAP)))
+        caps.set("dpc", CBORObject.FromObject(capsSet.isNotEmpty()))
+        caps.set("shell", CBORObject.FromObject(capsSet.contains(CommandKind.KEY)))
+        caps.set("projection", CBORObject.FromObject(projectionResult.get() != null))
+        gateway.send("probe.reply", CBORObject.NewMap().also { m -> m.set("caps", caps) })
+    }
+
+    private fun stopCapture() {
+        capture.getAndUpdate { it?.also { c -> c.stop() } }
+        captureSource?.stop()
+        captureSource = null
+    }
+
+    private suspend fun handleInput(p: CBORObject?) {
+        val c = p ?: return
+        val kind = c["kind"]?.AsString() ?: return
+        val cmd: InputCommand? = when (kind) {
+            "tap" -> InputCommand.Tap(c["x"].AsInt32(), c["y"].AsInt32(), c["displayId"]?.AsInt32() ?: 0)
+            "long" -> InputCommand.Long(c["x"].AsInt32(), c["y"].AsInt32(), c["displayId"]?.AsInt32() ?: 0)
+            "swipe" -> InputCommand.Swipe(
+                c["x1"].AsInt32(), c["y1"].AsInt32(), c["x2"].AsInt32(), c["y2"].AsInt32(),
+                c["durMs"]?.AsInt32() ?: 300,
+            )
+            "text" -> InputCommand.Text(c["text"].AsString())
+            "key" -> InputCommand.Key(c["keycode"].AsInt32())
+            "global" -> InputCommand.Global(
+                when (c["action"].AsString()) {
+                    "back" -> GlobalAction.BACK
+                    "home" -> GlobalAction.HOME
+                    else -> GlobalAction.RECENTS
+                },
+            )
+            "app" -> InputCommand.App(c["pkg"].AsString())
+            else -> null
+        }
+        val result = cmd?.let { router?.execute(it) } ?: InputResult(false, "bad command")
+        val m = CBORObject.NewMap()
+        m.set("ok", CBORObject.FromObject(result.ok))
+        result.err?.let { m.set("err", CBORObject.FromObject(it)) }
+        gateway.send("input.result", m)
+    }
+
+    private fun serverUrl(): String {
+        // provision.sh sets this global setting; fall back to emulator loopback.
+        return android.provider.Settings.Global.getString(contentResolver, "nova2_server_url")
+            ?: "ws://10.0.2.2:8080/gw"
+    }
+
+    private fun createChannels() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_CONTROL, getString(R.string.notif_channel_control), NotificationManager.IMPORTANCE_LOW),
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_CAPTURE, getString(R.string.notif_channel_capture), NotificationManager.IMPORTANCE_LOW),
+        )
+    }
+
+    private fun baseNotif(channel: String) = NotificationCompat.Builder(this, channel)
+        .setSmallIcon(android.R.drawable.stat_notify_sync)
+        .setContentTitle(getString(R.string.notif_control_title))
+        .setContentIntent(
+            PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
+        )
+        .setOngoing(true)
+
+    private fun controlNotification(): Notification = baseNotif(CHANNEL_CONTROL).build()
+    private fun captureNotification(): Notification = baseNotif(CHANNEL_CAPTURE).build()
+
+    companion object {
+        const val NOTIF_ID = 42
+        const val CHANNEL_CONTROL = "control"
+        const val CHANNEL_CAPTURE = "capture"
+        const val ACTION_PROJECTION = "id.nova2.agent.PROJECTION"
+        const val EXTRA_DATA = "data"
+
+        fun start(context: Context) =
+            ContextCompat.startForegroundService(context, Intent(context, AgentForegroundService::class.java))
+    }
 }
