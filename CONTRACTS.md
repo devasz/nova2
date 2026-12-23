@@ -100,6 +100,14 @@ R6 device control (each `s→a` command replies `*.result`):
 | `device.unlock_swipe` | null | `device.unlock.result` `{ok}` |
 | `location.get` | null | `location.result` `{ok,lat,lon,acc,ts}` |
 
+R5 media:
+
+| type | args | result |
+|---|---|---|
+| `camera.shot` | `{front:bool?}` | `camera.frame` `{ok,err?,data:bstr(jpeg)}` |
+| `audio.start` | null | `audio.state` `{recording:bool}` then `audio.chunk` `{data:bstr(pcm16),ts}` |
+| `audio.stop` | null | `audio.state` `{recording:false}` |
+
 Generic operator command endpoint: `POST /api/v1/devices/{id}/cmd` body `{"type":"<type>","p":{...}}` → `{"cid":"c…"}`. Allow-list: `api.CommandTypes` in `server/internal/api/envelope.go`. Panel may also send allowed types directly over its WS.
 
 ## 2. Input command payloads (`input.cmd` `p`)

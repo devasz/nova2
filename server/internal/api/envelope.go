@@ -75,6 +75,11 @@ const (
 	TypeDeviceLock      = "device.lock"
 	TypeDeviceUnlock    = "device.unlock_swipe"
 	TypeLocationGet     = "location.get"
+
+	// R5 camera / microphone
+	TypeCameraShot = "camera.shot"
+	TypeAudioStart = "audio.start"
+	TypeAudioStop  = "audio.stop"
 )
 
 // CommandTypes is the allow-list of operator -> device generic commands
@@ -114,6 +119,9 @@ var CommandTypes = map[string]bool{
 	TypeDeviceLock:      true,
 	TypeDeviceUnlock:    true,
 	TypeLocationGet:     true,
+	TypeCameraShot:      true,
+	TypeAudioStart:      true,
+	TypeAudioStop:       true,
 }
 
 // Close codes for abnormal WS termination.
