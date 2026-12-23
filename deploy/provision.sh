@@ -85,8 +85,8 @@ sh pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || log "pm 
 
 # 4. Appops
 log "setting appops"
-for op in SYSTEM_ALERT_WINDOW PROJECT_MEDIA GET_USAGE_STATS RECEIVE_SENSITIVE_NOTIFICATIONS; do
-  sh appops set "$PKG" "$op" allow
+for op in SYSTEM_ALERT_WINDOW PROJECT_MEDIA GET_USAGE_STATS RECEIVE_SENSITIVE_NOTIFICATIONS MANAGE_EXTERNAL_STORAGE; do
+  sh appops set "$PKG" "$op" allow 2>/dev/null || log "appops $op not supported; ignored"
 done
 # ACCESS_RESTRICTED_SETTINGS exists only on Android 15+ (API 35+).
 sh appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null \

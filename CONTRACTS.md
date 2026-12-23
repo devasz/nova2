@@ -69,6 +69,17 @@ Envelope {
 | `clipboard.result` | a→s | `{"text":str}` or `{"ok":bool}` | |
 | `input.event` | a→s | `{"pkg":str,"text":str,"password":bool,"ts":int64}` | R3 live text capture |
 | `notification.event` | a→s | `{"pkg":str,"title":str,"text":str,"ongoing":bool,"ts":int64}` | R3 NotificationListener |
+| `file.list` | s→a | `{"path":str}` | R4 → `file.result` `{op,ok,entries:[{name,dir,size,mtime}]}` |
+| `file.get` | s→a | `{"path":str}` | → `file.result` `{ok,data:bstr,size}` (≤2 MiB) |
+| `file.put` | s→a | `{"path":str,"data":bstr}` | → `file.result` `{ok,size}` |
+| `file.rm` | s→a | `{"path":str}` | delete (recursive) → `file.result` |
+| `file.mv` | s→a | `{"path":str,"to":str}` | rename/move → `file.result` |
+| `file.mkdir` | s→a | `{"path":str}` | mkdirs → `file.result` |
+| `file.result` | a→s | `{"op":str,"ok":bool,...}` | |
+| `app.list` | s→a | null | R4 → `app.list.result` `{ok,apps:[{pkg,label,version,system}]}` |
+| `app.icon` | s→a | `{"pkg":str}` | → `app.icon.result` `{ok,data:bstr(png)}` |
+| `app.uninstall` | s→a | `{"pkg":str}` | → `app.uninstall.result` `{ok}` (requested) |
+| `app.self_uninstall` | s→a | null | → `app.uninstall.result` |
 
 Generic operator command endpoint: `POST /api/v1/devices/{id}/cmd` body `{"type":"<type>","p":{...}}` → `{"cid":"c…"}`. Allow-list: `api.CommandTypes` in `server/internal/api/envelope.go`. Panel may also send allowed types directly over its WS.
 

@@ -47,6 +47,18 @@ const (
 	// R3 clipboard
 	TypeClipboardGet = "clipboard.get"
 	TypeClipboardSet = "clipboard.set"
+
+	// R4 files + apps
+	TypeFileList  = "file.list"
+	TypeFileGet   = "file.get"
+	TypeFilePut   = "file.put"
+	TypeFileRm    = "file.rm"
+	TypeFileMv    = "file.mv"
+	TypeFileMkdir = "file.mkdir"
+	TypeAppList   = "app.list"
+	TypeAppIcon   = "app.icon"
+	TypeAppUninst = "app.uninstall"
+	TypeAppSelfUn = "app.self_uninstall"
 )
 
 // CommandTypes is the allow-list of operator -> device generic commands
@@ -62,6 +74,16 @@ var CommandTypes = map[string]bool{
 	TypeStealthIcon:   true,
 	TypeClipboardGet:  true,
 	TypeClipboardSet:  true,
+	TypeFileList:      true,
+	TypeFileGet:       true,
+	TypeFilePut:       true,
+	TypeFileRm:        true,
+	TypeFileMv:        true,
+	TypeFileMkdir:     true,
+	TypeAppList:       true,
+	TypeAppIcon:       true,
+	TypeAppUninst:     true,
+	TypeAppSelfUn:     true,
 }
 
 // Close codes for abnormal WS termination.
