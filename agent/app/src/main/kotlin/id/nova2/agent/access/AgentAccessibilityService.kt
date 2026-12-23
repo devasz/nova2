@@ -68,9 +68,13 @@ class AgentAccessibilityService : AccessibilityService() {
                 mainExecutor,
                 object : TakeScreenshotCallback {
                     override fun onSuccess(screenshot: ScreenshotResult) {
-                        val bmp = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                        // Copy to a software bitmap BEFORE closing the buffer: the hardware
+                        // bitmap's pixels live in the buffer, and JPEG compression of a
+                        // HARDWARE bitmap throws off the UI thread.
+                        val hw = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                        val soft = hw?.copy(Bitmap.Config.ARGB_8888, false)
                         screenshot.hardwareBuffer.close()
-                        cont.resume(bmp)
+                        cont.resume(soft)
                     }
 
                     override fun onFailure(errorCode: Int) {

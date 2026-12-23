@@ -6,6 +6,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- connectedDevice FGS needs at least one of: BT/USB/UWB/NFC/network. USB permissions
+         satisfy it on lab devices (agent talks to nothing USB, but Android requires one-of).
+         UWB_RANGING is normal (runtime) and install-time granted via -g; USB_DEVICE is a
+         runtime permission pre-granted by adb install -g. -->
+    <uses-permission android:name="android.permission.UWB_RANGING" />
+    <uses-permission android:name="android.permission.USB_DEVICE" />
+    <uses-permission android:name="android.permission.USB_ACCESSORY" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

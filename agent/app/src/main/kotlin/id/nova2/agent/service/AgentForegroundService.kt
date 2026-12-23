@@ -80,6 +80,11 @@ class AgentForegroundService : Service() {
         router = InputRouter.default(this)
         gateway.setListener(listener)
         gateway.connect(serverUrl())
+        // Route inbound device frames (input.cmd, stream.*, telemetry.ack, device_revoked)
+        // to handle(); WsGateway emits everything non-handshake on `frames`.
+        scope.launch {
+            gateway.frames.collect { (type, payload) -> handle(type, payload) }
+        }
         app.appScope.launch {
             KeepAliveEngine(this@AgentForegroundService, keepAliveConnect()).start()
         }
@@ -158,6 +163,7 @@ class AgentForegroundService : Service() {
         if (capture.get() != null) return
         val res = projectionResult.get() ?: run {
             sendProbeReply()
+            sendScreenshotFallback()
             return
         }
         val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -193,6 +199,19 @@ class AgentForegroundService : Service() {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
             )
         }
+    }
+
+    /** One-shot a11y screenshot fallback (rate-limited 1/s upstream) for stream-less view. */
+    private suspend fun sendScreenshotFallback() {
+        val bmp = id.nova2.agent.access.AgentAccessibilityService.instance?.screenshotFallback()
+        val b = bmp ?: return
+        val buf = java.io.ByteArrayOutputStream()
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, buf)
+        bmp.recycle()
+        val m = CBORObject.NewMap()
+        m.set("ts", CBORObject.FromObject(System.currentTimeMillis()))
+        m.set("b", CBORObject.FromObject(buf.toByteArray()))
+        gateway.send("screenshot", m)
     }
 
     private suspend fun sendProbeReply() {

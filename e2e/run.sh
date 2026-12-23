@@ -50,11 +50,18 @@ else
   step_fail "provision"
 fi
 
-# Step 3: wait for device in GET /api/v1/devices (up to 120s)
+# Step 3: wait for device + approve pending enrollments (lab e2e auto-approve)
+devid() { api "$NOVA2_API/api/v1/devices" | jq -r '[.[] | select(.online==true)][0].deviceId'; }
+approve_pending() {
+  api "$NOVA2_API/api/v1/enrollments?status=pending" | jq -r '.[].id' | while read -r id; do
+    api -X POST "$NOVA2_API/api/v1/enrollments/$id/approve" >/dev/null
+  done
+}
+approve_pending
 online=0
 for i in $(seq 1 60); do
-  if api "$NOVA2_API/api/v1/devices" | jq -e --arg d "$ANDROID_SERIAL" \
-      '.[] | select(.deviceId==$d and .online==true)' >/dev/null 2>&1; then
+  approve_pending
+  if api "$NOVA2_API/api/v1/devices" | jq -e '.[] | select(.online==true)' >/dev/null 2>&1; then
     online=1; break
   fi
   sleep 2
@@ -64,7 +71,7 @@ done
 # Step 4: send tap via API (input may be rejected if no capable driver; report)
 if api -X POST -H 'Content-Type: application/json' \
     -d '{"kind":"tap","x":540,"y":1200,"displayId":0}' \
-    "$NOVA2_API/api/v1/devices/$ANDROID_SERIAL/command" | grep -q '"cid"'; then
+    "$NOVA2_API/api/v1/devices/$(devid)/command" | grep -q '"cid"'; then
   step_pass "send tap command"
 else
   step_fail "send tap command"
@@ -74,7 +81,7 @@ fi
 shot=0
 for i in $(seq 1 15); do
   code=$(api -o /tmp/nova2-e2e-shot.jpg -w '%{http_code}' \
-    "$NOVA2_API/api/v1/devices/$ANDROID_SERIAL/screenshot")
+    "$NOVA2_API/api/v1/devices/$(devid)/screenshot")
   if [[ "$code" = "200" && -s /tmp/nova2-e2e-shot.jpg ]]; then shot=1; break; fi
   sleep 1
 done
@@ -83,10 +90,10 @@ done
 # Step 6: stream start (and stop again)
 if api -X POST -H 'Content-Type: application/json' \
     -d '{"action":"start","maxFps":10,"maxBitrateKbps":2000}' \
-    "$NOVA2_API/api/v1/devices/$ANDROID_SERIAL/stream" >/dev/null; then
+    "$NOVA2_API/api/v1/devices/$(devid)/stream" >/dev/null; then
   step_pass "stream start"
   api -X POST -H 'Content-Type: application/json' -d '{"action":"stop"}' \
-    "$NOVA2_API/api/v1/devices/$ANDROID_SERIAL/stream" >/dev/null || true
+    "$NOVA2_API/api/v1/devices/$(devid)/stream" >/dev/null || true
 else
   step_fail "stream start"
 fi

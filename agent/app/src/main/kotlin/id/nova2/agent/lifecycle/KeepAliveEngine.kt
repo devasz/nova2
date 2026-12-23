@@ -127,15 +127,18 @@ class KeepAliveEngine(
 
     /** Doze-proof backstop. Guarded by an in-memory flag so repeated start()s don't stack alarms. */
     fun scheduleAlarm() {
-        if (alarmScheduled || Build.VERSION.SDK_INT < 31) return
+        if (alarmScheduled) return
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val listener = AlarmManager.OnAlarmListener { this@KeepAliveEngine.connect.connect() }
-        am.setExactAndAllowWhileIdle(
+        // setExact(tag, listener, Handler): available API 26+ on all profiles (the
+        // while-idle listener overload needs 31+; WorkManager covers Doze anyway).
+        val handler = android.os.Handler(context.mainLooper)
+        am.setExact(
             AlarmManager.ELAPSED_REALTIME_WAKEUP,
             SystemClock.elapsedRealtime() + ALARM_INTERVAL_MS,
             ALARM_TAG,
-            { listener.onAlarm() }, // direct Executor: runs on this caller thread via AM's executor
             listener,
+            handler,
         )
         alarmListener = listener
         alarmScheduled = true

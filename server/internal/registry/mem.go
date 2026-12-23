@@ -30,7 +30,26 @@ func NewMem() *Mem {
 func (m *Mem) UpsertDevice(_ context.Context, d *Device) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// MERGE, not replace: hello only carries presence info; enrollment state
+	// (Pubkey/Attestation/EnrolledAt/RevokedAt) set elsewhere must survive.
 	cp := *d
+	if old, ok := m.devices[d.DeviceID]; ok {
+		if old.LastSeen != nil && cp.LastSeen == nil {
+			cp.LastSeen = old.LastSeen
+		}
+		if cp.Pubkey == nil {
+			cp.Pubkey = old.Pubkey
+		}
+		if cp.Attestation == nil {
+			cp.Attestation = old.Attestation
+		}
+		if cp.EnrolledAt == nil {
+			cp.EnrolledAt = old.EnrolledAt
+		}
+		if cp.RevokedAt == nil {
+			cp.RevokedAt = old.RevokedAt
+		}
+	}
 	if cp.LastSeen == nil {
 		now := time.Now()
 		cp.LastSeen = &now

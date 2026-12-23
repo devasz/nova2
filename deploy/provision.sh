@@ -2,9 +2,12 @@
 # provision.sh — single-command provisioning of a fresh device for nova2.
 set -euo pipefail
 
+VARIANT="release"
+for arg in "$@"; do [[ "$arg" = "--debug" ]] && VARIANT="debug"; done
 PKG="id.nova2.agent"
-A11Y="id.nova2.agent/.AgentAccessibilityService"
-ADMIN="id.nova2.agent/.AgentDeviceAdminReceiver"
+[[ "$VARIANT" = "debug" ]] && PKG="id.nova2.agent.debug"
+A11Y="$PKG/id.nova2.agent.access.AgentAccessibilityService"
+ADMIN="$PKG/id.nova2.agent.admin.AgentDeviceAdminReceiver"
 RELEASE_APK="agent/app/build/outputs/apk/release/app-release.apk"
 DEBUG_APK="agent/app/build/outputs/apk/debug/app-debug.apk"
 
@@ -15,6 +18,7 @@ SERIAL=""
 usage() {
   cat <<EOF
 Usage: provision.sh [--server ws://HOST:8080/gw] [--debug] [--uninstall] [serial]
+Notes: --debug installs applicationId id.nova2.agent.debug (manifest suffix).
 
 Provisions a connected device: installs the agent APK, grants permissions/appops,
 enables the accessibility service, sets device owner (fresh device only),
@@ -121,7 +125,7 @@ fi
 
 # 8. Launch
 log "launching agent"
-sh am start -n "$PKG/.MainActivity" >/dev/null || \
+sh am start -n "$PKG/id.nova2.agent.MainActivity" >/dev/null || \
   sh monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 
 # 9. Verify

@@ -59,10 +59,11 @@ type Hub struct {
 	upgr    websocket.Upgrader
 	session int64
 
-	mu       sync.Mutex
-	agents   map[string]*agentConn // deviceId -> active connection
-	panels   map[*panelConn]struct{}
-	sessions map[string]bool // deviceId with an approved enrollment (cache)
+	mu               sync.Mutex
+	agents           map[string]*agentConn // deviceId -> active connection
+	panels           map[*panelConn]struct{}
+	latestScreenshot map[string]any  // deviceId -> raw {ts,b} payload
+	sessions         map[string]bool // deviceId with an approved enrollment (cache)
 }
 
 func NewHub(cfg Config, reg registry.Registry, log zerolog.Logger, a *audit.Logger, b bus.Bus) *Hub {
@@ -70,7 +71,8 @@ func NewHub(cfg Config, reg registry.Registry, log zerolog.Logger, a *audit.Logg
 	return &Hub{
 		cfg: cfg, reg: reg, log: log.With().Str("comp", "session").Logger(),
 		audit: a, bus: b, nonces: auth.NewNonceCache(cfg.NonceMax, cfg.NonceTTL),
-		agents: map[string]*agentConn{}, panels: map[*panelConn]struct{}{},
+		latestScreenshot: map[string]any{},
+		agents:           map[string]*agentConn{}, panels: map[*panelConn]struct{}{},
 		sessions: map[string]bool{},
 	}
 }
@@ -226,6 +228,10 @@ func (ac *agentConn) close() {
 
 // dispatchAgent routes one decoded frame; returns false to terminate.
 func (h *Hub) dispatchAgent(ac *agentConn, env *api.Envelope) bool {
+	// Any inbound frame proves liveness — refresh the read deadline here, not
+	// only on TypePong (the agent pings with app-level envelopes; without this
+	// the 45s PongWait kills healthy connections).
+	_ = ac.ws.SetReadDeadline(time.Now().Add(h.cfg.PongWait))
 	switch env.T {
 	case api.TypeHello:
 		return h.onHello(ac, env)
@@ -335,6 +341,7 @@ func (h *Hub) onHello(ac *agentConn, env *api.Envelope) bool {
 	h.mu.Lock()
 	if old, ok := h.agents[ac.device]; ok && old != ac {
 		h.mu.Unlock()
+		h.log.Debug().Msg("agent replaced by new connection")
 		old.closeCode(websocket.CloseGoingAway, "replaced")
 		old.close()
 	} else {
@@ -515,13 +522,45 @@ func (h *Hub) onInputResult(ac *agentConn, env *api.Envelope) bool {
 	return true
 }
 
-func (h *Hub) onScreenshot(ac *agentConn, env *api.Envelope) bool {
+func (r_ *Hub) onScreenshot(ac *agentConn, env *api.Envelope) bool { return screenshotIn(r_, ac, env) }
+
+func screenshotIn(h *Hub, ac *agentConn, env *api.Envelope) bool {
 	var p map[string]any
 	if err := redecode(env.P, &p); err != nil {
+		h.log.Debug().Err(err).Str("got", fmt.Sprintf("%T", env.P)).Msg("screenshot redecode fail")
 		return true
 	}
+	h.mu.Lock()
+	h.latestScreenshot[ac.device] = env.P // raw CBOR payload {ts, b}
+	h.mu.Unlock()
 	h.bus.Publish("device:"+ac.device, map[string]any{"kind": "screenshot", "p": p})
 	return true
+}
+
+// LatestScreenshot returns the most recent fallback capture bytes for a device.
+func (h *Hub) LatestScreenshot(deviceID string) ([]byte, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	v, ok := h.latestScreenshot[deviceID]
+	if !ok || v == nil {
+		return nil, false
+	}
+	// fxamacker decodes CBOR maps to map[interface{}]interface{} — handle both.
+	m, ok := v.(map[string]any)
+	if !ok {
+		mi, isMap := v.(map[any]any)
+		if !isMap {
+			return nil, false
+		}
+		m = map[string]any{}
+		for k, val := range mi {
+			if ks, isStr := k.(string); isStr {
+				m[ks] = val
+			}
+		}
+	}
+	b, ok := m["b"].([]byte)
+	return b, ok
 }
 
 func (h *Hub) onProbeReply(ac *agentConn, env *api.Envelope) bool {

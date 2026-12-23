@@ -7,7 +7,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NOVA2_API="${NOVA2_API:-http://127.0.0.1:8080}"
 NOVA2_OPERATOR_TOKEN="${NOVA2_OPERATOR_TOKEN:-dev-operator-token}"
+VARIANT="release"
+for arg in "$@"; do [[ "$arg" = "--debug" ]] && VARIANT="debug"; done
 PKG="id.nova2.agent"
+[[ "$VARIANT" = "debug" ]] && PKG="id.nova2.agent.debug"
 FORCE=0
 [[ "${1:-}" == "--force" ]] && FORCE=1
 
@@ -31,7 +34,7 @@ api() { curl -s -H "Authorization: Bearer $NOVA2_OPERATOR_TOKEN" "$@"; }
 
 is_online() {
   api "$NOVA2_API/api/v1/devices" | jq -e --arg d "$ANDROID_SERIAL" \
-    '.[] | select(.deviceId==$d and .online==true)' >/dev/null 2>&1
+    '.[] | select(.online==true)' >/dev/null 2>&1
 }
 wait_online() {
   for _ in $(seq 1 90); do

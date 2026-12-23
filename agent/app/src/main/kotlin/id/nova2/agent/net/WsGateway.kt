@@ -67,13 +67,18 @@ class WsGateway(
 
     @Volatile private var lastFrameAt = 0L
     private var pingJob: kotlinx.coroutines.Job? = null
+    private val loopJob = java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.Job?>(null)
 
     fun setListener(l: Listener) { listener = l }
 
     fun connect(url: String) {
         this.url = url
         stopped = false
-        scope.launch { runLoop() }
+        // Idempotent AND race-safe: 6 rapid connect() calls (FGS + keepalive workers) each
+        // saw a null loopJob and stacked six reconnect loops, flapping the connection.
+        val job = kotlinx.coroutines.Job()
+        if (!loopJob.compareAndSet(null, job)) return
+        loopJob.set(scope.launch(job) { runLoop() })
     }
 
     fun send(type: String, payload: CBORObject?, cid: String? = null) {
@@ -92,8 +97,11 @@ class WsGateway(
     fun stop() {
         stopped = true
         pingJob?.cancel()
+        loopJob.get()?.cancel()
+        loopJob.set(null)
         ws?.close(1000, "client-stop")
         ws = null
+        socketDead?.complete(Unit)
         _state.value = GatewayState.Disconnected
     }
 
@@ -104,7 +112,11 @@ class WsGateway(
         while (!stopped) {
             val u = url ?: return
             _state.value = GatewayState.Connecting
+            // Suspends until THIS socket fails/closes; without it the loop kept dialing
+            // new sockets every backoff tick, each hello replacing the live one.
+            socketDead = kotlinx.coroutines.CompletableDeferred()
             connectOnce(u)
+            socketDead?.await()
             if (stopped) return
             when (val s = _state.value) {
                 is GatewayState.Revoked, is GatewayState.Denied -> return
@@ -114,6 +126,8 @@ class WsGateway(
             delay(Backoff.delayMillis(attempt, random))
         }
     }
+
+    @Volatile private var socketDead: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     private fun connectOnce(u: String) {
         val req = okhttp3.Request.Builder().url(u).build()
@@ -136,14 +150,20 @@ class WsGateway(
 
         override fun onFailure(webSocket: okhttp3.WebSocket, t: Throwable, response: okhttp3.Response?) {
             lastFrameAt = 0
+            socketDead?.complete(Unit)
         }
 
         override fun onClosed(webSocket: okhttp3.WebSocket, code: Int, reason: String) {
             ReplayPolicy.onClose(code, reason)
+            socketDead?.complete(Unit)
         }
     }
 
     private suspend fun drainOutbox(webSocket: okhttp3.WebSocket) {
+        val ch = Channel<Envelope>(capacity = Channel.UNLIMITED)
+        val oldCh = outbox
+        outbox = ch
+        oldCh.close()
         val deviceId = identityProvider()
         val hello = CBORObject.NewMap()
         hello.set("proto", CBORObject.FromObject(2L))
@@ -158,7 +178,7 @@ class WsGateway(
         listener?.helloPayload() // allow hooks to pre-warm; no extra wire frame
 
         // then queue drain
-        for (env in outbox) {
+        for (env in ch) {
             if (stopped) break
             env.d = deviceId
             if (sigEnabled && signer != null) signer.sign(env)
@@ -195,8 +215,12 @@ class WsGateway(
             when (env.t) {
                 "welcome" -> {
                     _state.value = GatewayState.Connected(env.p)
-                    sigEnabled = enrollment?.isApproved() ?: false
-                    if (!sigEnabled && enrollment != null) {
+                    // Server is the source of truth for enrollment; a persisted local
+                    // "approved" flag goes stale when the server registry resets.
+                    val enrolledField = env.p?.get("enrolled")
+                    val serverEnrolled = enrolledField?.AsBoolean() == true
+                    sigEnabled = serverEnrolled
+                    if (!serverEnrolled && enrollment != null) {
                         _state.value = GatewayState.Enrolled
                         sendNow(
                             requireNotNull(ws),
@@ -222,9 +246,17 @@ class WsGateway(
                 }
                 else -> _frames.emit(env.t to (env.p ?: CBORObject.Null))
             }
-            listener?.onFrame(env.t, env.p)
+            // Only handshake/lifecycle frames reach the listener; device frames are
+            // delivered once via `frames` (service collects them) — no double handling.
+            if (env.t in HANDSHAKE_TYPES) listener?.onFrame(env.t, env.p)
         }
     }
 
-    private val outbox = Channel<Envelope>(capacity = Channel.UNLIMITED)
+    // Per-connection queue: send() pushes to the ACTIVE channel; drainOutbox closes the
+    // previous one so zombie drainers from replaced sockets can't eat outgoing frames.
+    @Volatile private var outbox = Channel<Envelope>(capacity = Channel.UNLIMITED)
+
+    companion object {
+        private val HANDSHAKE_TYPES = setOf("welcome", "enroll.pending", "enroll.granted", "enroll.denied", "device_revoked")
+    }
 }

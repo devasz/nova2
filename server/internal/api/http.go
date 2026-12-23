@@ -27,6 +27,7 @@ type Hub interface {
 	RevokeDevice(ctx context.Context, deviceID string) error
 	SendCommand(deviceID string, payload any) (string, bool)
 	StreamControl(deviceID, action string, fps, kbps int) bool
+	LatestScreenshot(deviceID string) ([]byte, bool)
 }
 
 // Server wires the HTTP API.
@@ -279,9 +280,14 @@ func (s *Server) handleRevoke(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleScreenshot(w http.ResponseWriter, r *http.Request) {
-	// Latest fallback capture lives in the bus event stream; MVP serves 503 until
-	// a capture arrives (panel falls back to live stream).
-	s.writeErr(w, 503, "no screenshot available")
+	id := r.PathValue("id")
+	b, ok := s.Hub.LatestScreenshot(id)
+	if !ok {
+		s.writeErr(w, 503, "no screenshot available")
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Write(b)
 }
 
 func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {

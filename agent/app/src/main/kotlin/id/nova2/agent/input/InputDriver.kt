@@ -51,9 +51,12 @@ class InputRouter(private val drivers: List<InputDriver>) {
     /** Union of all drivers' current capabilities (for probe.reply). */
     fun capabilities(): Set<CommandKind> = drivers.flatMap { it.capabilities() }.toSet()
 
-    suspend fun execute(cmd: InputCommand): InputResult =
-        drivers.firstOrNull { cmd.kind in it.capabilities() }?.execute(cmd)
-            ?: InputResult(false, "no capable driver")
+    suspend fun execute(cmd: InputCommand): InputResult {
+        val driver = drivers.firstOrNull { cmd.kind in it.capabilities() }
+            ?: return InputResult(false, "no capable driver")
+        return kotlinx.coroutines.withTimeoutOrNull(5_000) { driver.execute(cmd) }
+            ?: InputResult(false, "driver timeout (${driver::class.simpleName})")
+    }
 
     companion object {
         /** Default production router: DPC > Accessibility > Shell. */
