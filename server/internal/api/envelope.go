@@ -32,7 +32,23 @@ const (
 	TypeTelemetryAck   = "telemetry.ack"
 	TypeScreenshot     = "screenshot"
 	TypeProbeReply     = "probe.reply"
+
+	// R1 overlay & stealth family (PLAN-RAT R0/R1).
+	TypeOverlayMask   = "overlay.mask"
+	TypeOverlayBlack  = "overlay.black"
+	TypeOverlayState  = "overlay.state"
+	TypeStealthIcon   = "stealth.hide_icon"
+	TypeStealthResult = "stealth.result"
 )
+
+// CommandTypes is the allow-list of operator -> device generic commands
+// (PLAN-RAT R0). Keep in sync with the agent's AgentRouter handlers.
+var CommandTypes = map[string]bool{
+	TypeOverlayMask:  true,
+	TypeOverlayBlack: true,
+	TypeOverlayState: true,
+	TypeStealthIcon:  true,
+}
 
 // Close codes for abnormal WS termination.
 const (

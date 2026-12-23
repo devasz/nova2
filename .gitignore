@@ -7,6 +7,7 @@ agent/keystore/*.jks
 node_modules/
 server/gateway
 *.log
+.kotlin/
 .DS_Store
 capture-*.mp4
 agent/keystore/release.keystore

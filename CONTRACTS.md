@@ -51,6 +51,13 @@ Envelope {
 | `telemetry.ack` | s→a | `{"batchId":"<uuid>"}` | |
 | `screenshot` | a→s (fallback) | `{"ts":int64,"b":bstr(jpeg)}` | rate-limited 1/s |
 | `probe.reply` | a→s | `{"caps":{"a11y":bool,"dpc":bool,"shell":bool,"projection":bool}}` | reply to server probe |
+| `overlay.mask` | s→a | `{"on":bool,"title":str?,"sub":str?,"progress":int?}` | R1 full-screen "System update" mask |
+| `overlay.black` | s→a | `{"on":bool}` | R1 black screen overlay (touch passes through) |
+| `overlay.state` | a→s | `{"mask":bool,"black":bool,"canDraw":bool,"iconHidden":bool}` | reply to overlay/stealth commands |
+| `stealth.hide_icon` | s→a | `{"on":bool}` | R1 toggles the `LauncherEntry` alias |
+| `stealth.result` | a→s | `{"ok":bool,"hidden":bool}` | |
+
+Generic operator command endpoint: `POST /api/v1/devices/{id}/cmd` body `{"type":"<type>","p":{...}}` → `{"cid":"c…"}`. Allow-list: `api.CommandTypes` in `server/internal/api/envelope.go`. Panel may also send allowed types directly over its WS.
 
 ## 2. Input command payloads (`input.cmd` `p`)
 

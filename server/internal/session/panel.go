@@ -90,7 +90,11 @@ func busMsgToEnvelope(msg any) (*api.Envelope, error) {
 	case "screenshot":
 		env.T = api.TypeScreenshot
 	default:
-		env.T = "device.event"
+		if kind != "" {
+			env.T = kind
+		} else {
+			env.T = "device.event"
+		}
 	}
 	env.P = m["p"]
 	if cid, ok := m["cid"].(string); ok {
@@ -121,7 +125,11 @@ func (pc *panelConn) pumpIn() {
 			env.D = pc.device
 			pc.hub.SendToDevice(pc.device, env)
 		default:
-			// Panels may only send input/stream control; ignore others.
+			// R0: allow generic operator commands (overlay.*, stealth.*, ...).
+			if api.CommandTypes[env.T] {
+				env.D = pc.device
+				pc.hub.SendToDevice(pc.device, env)
+			}
 		}
 	}
 }

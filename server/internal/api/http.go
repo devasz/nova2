@@ -26,6 +26,7 @@ type Hub interface {
 	DenyEnrollment(ctx context.Context, id int64) (*registry.Enrollment, error)
 	RevokeDevice(ctx context.Context, deviceID string) error
 	SendCommand(deviceID string, payload any) (string, bool)
+	SendGenericCommand(deviceID, typ string, payload any) (string, bool)
 	StreamControl(deviceID, action string, fps, kbps int) bool
 	LatestScreenshot(deviceID string) ([]byte, bool)
 }
@@ -74,6 +75,7 @@ func (s *Server) Mux() *http.ServeMux {
 	mux.HandleFunc("GET /api/v1/devices", s.Bearer(s.handleListDevices))
 	mux.HandleFunc("GET /api/v1/devices/{id}", s.Bearer(s.handleGetDevice))
 	mux.HandleFunc("POST /api/v1/devices/{id}/command", s.Bearer(s.handleCommand))
+	mux.HandleFunc("POST /api/v1/devices/{id}/cmd", s.Bearer(s.handleGenericCmd))
 	mux.HandleFunc("POST /api/v1/devices/{id}/stream", s.Bearer(s.handleStream))
 	mux.HandleFunc("POST /api/v1/devices/{id}/revoke", s.Bearer(s.handleRevoke))
 	mux.HandleFunc("GET /api/v1/devices/{id}/screenshot", s.Bearer(s.handleScreenshot))
@@ -244,6 +246,27 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 	cid, ok := s.Hub.SendCommand(id, payload)
 	if !ok {
 		s.writeErr(w, 409, "device offline")
+		return
+	}
+	s.writeJSON(w, 200, map[string]string{"cid": cid})
+}
+
+func (s *Server) handleGenericCmd(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var req struct {
+		Type string         `json:"type"`
+		P    map[string]any `json:"p"`
+	}
+	if !s.readJSON(w, r, &req) {
+		return
+	}
+	if req.Type == "" {
+		s.writeErr(w, 400, "missing type")
+		return
+	}
+	cid, ok := s.Hub.SendGenericCommand(id, req.Type, req.P)
+	if !ok {
+		s.writeErr(w, 409, "device offline or unknown type")
 		return
 	}
 	s.writeJSON(w, 200, map[string]string{"cid": cid})

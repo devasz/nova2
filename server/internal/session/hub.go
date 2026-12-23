@@ -259,9 +259,27 @@ func (h *Hub) dispatchAgent(ac *agentConn, env *api.Envelope) bool {
 	case api.TypeProbeReply:
 		return h.requireSigned(ac, env) && h.onProbeReply(ac, env)
 	default:
-		h.log.Warn().Str("type", env.T).Msg("unexpected frame type")
+		// R0: any other signed device frame is a device event, forwarded to panel subscribers.
+		if !h.requireSigned(ac, env) {
+			return false
+		}
+		h.bus.Publish("device:"+ac.device, map[string]any{"kind": env.T, "cid": env.CID, "p": env.P})
 		return true
 	}
+}
+
+// SendGenericCommand sends an operator command of any type in api.CommandTypes.
+func (h *Hub) SendGenericCommand(deviceID, typ string, payload any) (string, bool) {
+	if !api.CommandTypes[typ] {
+		return "", false
+	}
+	cid := fmt.Sprintf("c%d", time.Now().UnixNano())
+	env := &api.Envelope{V: 2, T: typ, D: deviceID, CID: cid, P: payload}
+	if !h.SendToDevice(deviceID, env) {
+		return "", false
+	}
+	h.audit.Record(context.Background(), "operator", "", "cmd."+typ, nil)
+	return cid, true
 }
 
 // requireSigned enforces ts skew, nonce freshness, sig verification for

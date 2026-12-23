@@ -39,12 +39,21 @@
             android:name=".MainActivity"
             android:exported="true"
             android:resizeableActivity="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTop" />
+
+        <!-- Launcher entry is an alias so stealth.hide_icon can toggle it without
+             disabling MainActivity (am start keeps working while hidden). -->
+        <activity-alias
+            android:name=".LauncherEntry"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <service
             android:name=".service.AgentForegroundService"
