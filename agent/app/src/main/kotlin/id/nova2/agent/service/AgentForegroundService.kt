@@ -447,7 +447,13 @@ class AgentForegroundService : Service() {
             "get" -> id.nova2.agent.files.FileOps.read(path)
             "put" -> {
                 val dv = p?.get("data")
-                val data = if (dv != null && dv.type == CBORType.ByteString) dv.GetByteString() else null
+                val data = when {
+                    dv == null -> null
+                    dv.type == CBORType.ByteString -> dv.GetByteString()
+                    dv.type == CBORType.TextString ->
+                        try { java.util.Base64.getDecoder().decode(dv.AsString()) } catch (_: Throwable) { null }
+                    else -> null
+                }
                 if (data == null) {
                     CBORObject.NewMap().also {
                         it.set("ok", CBORObject.FromObject(false))
