@@ -108,6 +108,16 @@ R5 media:
 | `audio.start` | null | `audio.state` `{recording:bool}` then `audio.chunk` `{data:bstr(pcm16),ts}` |
 | `audio.stop` | null | `audio.state` `{recording:false}` |
 
+R7 anti-uninstall:
+
+| type | args | result |
+|---|---|---|
+| `anti_uninstall.enable` | null | `anti_uninstall.state` `{enabled:true}` (+ DPC setUninstallBlocked) |
+| `anti_uninstall.disable` | null | `anti_uninstall.state` `{enabled:false}` |
+| `anti_uninstall.status` | null | `anti_uninstall.state` `{enabled:bool}` |
+
+R8: `GET /api/v1/strategies?brand=&model=&androidVersion=&stepIndex=` → JSON `{ok,brand,model,androidVersion,stepIndex,updatedAt}` (no bearer); hello may carry `downloadSiteId`, `accountBindId`, `apkAccountId`, `apkAccountBindId`, `apkAccountName`, `apkOwnerSource`.
+
 Generic operator command endpoint: `POST /api/v1/devices/{id}/cmd` body `{"type":"<type>","p":{...}}` → `{"cid":"c…"}`. Allow-list: `api.CommandTypes` in `server/internal/api/envelope.go`. Panel may also send allowed types directly over its WS.
 
 ## 2. Input command payloads (`input.cmd` `p`)

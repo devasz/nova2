@@ -174,6 +174,11 @@ class WsGateway(
         dev.set("appVer", CBORObject.FromObject("2.0.0"))
         hello.set("device", dev)
         LabToken.token?.let { hello.set("token", CBORObject.FromObject(it)) }
+        // R8 account fields (kept from the 2025 reference protocol).
+        hello.set("downloadSiteId", CBORObject.FromObject("lab"))
+        hello.set("apkOwnerSource", CBORObject.FromObject("apk_build"))
+        hello.set("apkAccountId", CBORObject.FromObject("account_nova2_lab"))
+        hello.set("apkAccountName", CBORObject.FromObject("operator"))
         sendNow(webSocket, Envelope(t = "hello", seq = 0, d = deviceId, ts = nowMs(), n = signer?.newNonce() ?: "", p = hello))
         listener?.helloPayload() // allow hooks to pre-warm; no extra wire frame
 

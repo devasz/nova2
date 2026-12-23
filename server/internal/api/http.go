@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/rs/zerolog"
 
@@ -80,6 +81,7 @@ func (s *Server) Mux() *http.ServeMux {
 	mux.HandleFunc("POST /api/v1/devices/{id}/revoke", s.Bearer(s.handleRevoke))
 	mux.HandleFunc("GET /api/v1/devices/{id}/screenshot", s.Bearer(s.handleScreenshot))
 	mux.HandleFunc("GET /api/v1/audit", s.Bearer(s.handleAudit))
+	mux.HandleFunc("GET /api/v1/strategies", s.handleStrategy)
 	mux.HandleFunc("/gw", s.Hub.HandleWS)
 	return mux
 }
@@ -311,6 +313,19 @@ func (s *Server) handleScreenshot(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Write(b)
+}
+
+// handleStrategy serves the R8 per-model config endpoint (no bearer: agents call it too).
+func (s *Server) handleStrategy(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	s.writeJSON(w, 200, map[string]any{
+		"ok":             true,
+		"brand":          q.Get("brand"),
+		"model":          q.Get("model"),
+		"androidVersion": q.Get("androidVersion"),
+		"stepIndex":      q.Get("stepIndex"),
+		"updatedAt":      time.Now().Unix(),
+	})
 }
 
 func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {

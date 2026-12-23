@@ -160,6 +160,14 @@ type Envelope struct {
 type HelloPayload struct {
 	Proto  int      `cbor:"proto"`
 	Device DevModel `cbor:"device"`
+
+	// R8 account fields (mirrors the 2025 reference register payload).
+	DownloadSiteID   string `cbor:"downloadSiteId,omitempty"`
+	AccountBindID    string `cbor:"accountBindId,omitempty"`
+	ApkAccountID     string `cbor:"apkAccountId,omitempty"`
+	ApkAccountBindID string `cbor:"apkAccountBindId,omitempty"`
+	ApkAccountName   string `cbor:"apkAccountName,omitempty"`
+	ApkOwnerSource   string `cbor:"apkOwnerSource,omitempty"`
 }
 
 type DevModel struct {
