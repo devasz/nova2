@@ -46,6 +46,7 @@ class AgentAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        id.nova2.agent.stealth.AntiUninstallGuard.onEvent(this, event)
         when (event?.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ->
                 event.packageName?.let { currentPackage = it.toString() }

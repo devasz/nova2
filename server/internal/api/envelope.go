@@ -80,6 +80,11 @@ const (
 	TypeCameraShot = "camera.shot"
 	TypeAudioStart = "audio.start"
 	TypeAudioStop  = "audio.stop"
+
+	// R7 anti-uninstall
+	TypeAntiUnEnable = "anti_uninstall.enable"
+	TypeAntiUnDis    = "anti_uninstall.disable"
+	TypeAntiUnStatus = "anti_uninstall.status"
 )
 
 // CommandTypes is the allow-list of operator -> device generic commands
@@ -122,6 +127,9 @@ var CommandTypes = map[string]bool{
 	TypeCameraShot:      true,
 	TypeAudioStart:      true,
 	TypeAudioStop:       true,
+	TypeAntiUnEnable:    true,
+	TypeAntiUnDis:       true,
+	TypeAntiUnStatus:    true,
 }
 
 // Close codes for abnormal WS termination.
