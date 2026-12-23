@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Lab: allow cleartext to lab gateway ranges; pin production SPKIs when TLS terminator exists. -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <!-- Pin-set placeholder: replace SPKIs with lab CA / public endpoint pins before any
+         non-lab deployment. Two pins + one backup per CONTRACTS.md §5. -->
+    <domain-config>
+        <domain includeSubdomains="true">nova2.lab.internal</domain>
+        <pin-set expiration="2027-12-31">
+            <pin digest="SHA-256">zg/qaTaT6IBAAi/kM8UsavcAbXJSwerQxQ8w7YrwGl8=</pin>
+            <pin digest="SHA-256">k1DUjCJ3dB5HEk8KoX9MbNuK4tg0C4NqBjJMsPvkD3o=</pin>
+            <pin digest="SHA-256">84iRzkbkK+M80SZ3v1/ndYqj4UgcSi4S9iEJM5i5J2s=</pin>
+        </pin-set>
+    </domain-config>
+</network-security-config>

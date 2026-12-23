@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nova2 Agent</string>
+    <string name="accessibility_label">Nova2 Input Driver</string>
+    <string name="accessibility_desc">Performs operator input on lab test devices.</string>
+    <string name="notif_channel_control">Control channel</string>
+    <string name="notif_channel_capture">Screen capture</string>
+    <string name="notif_control_title">Nova2 agent connected</string>
+</resources>
