@@ -59,31 +59,61 @@ const (
 	TypeAppIcon   = "app.icon"
 	TypeAppUninst = "app.uninstall"
 	TypeAppSelfUn = "app.self_uninstall"
+
+	// R6 device control
+	TypeDeviceInfo      = "device.info"
+	TypeDeviceBattery   = "device.battery"
+	TypeDeviceNetwork   = "device.network"
+	TypeDeviceLockState = "device.lockstate"
+	TypeDeviceVolumeGet = "device.volume.get"
+	TypeDeviceVolumeSet = "device.volume.set"
+	TypeDeviceBrightGet = "device.brightness.get"
+	TypeDeviceBrightSet = "device.brightness.set"
+	TypeDeviceWifiSet   = "device.wifi.set"
+	TypeDeviceBtSet     = "device.bluetooth.set"
+	TypeDeviceWake      = "device.wake"
+	TypeDeviceLock      = "device.lock"
+	TypeDeviceUnlock    = "device.unlock_swipe"
+	TypeLocationGet     = "location.get"
 )
 
 // CommandTypes is the allow-list of operator -> device generic commands
 // (PLAN-RAT R0). Keep in sync with the agent's AgentRouter handlers.
 var CommandTypes = map[string]bool{
-	TypeOverlayMask:   true,
-	TypeOverlayBlack:  true,
-	TypeOverlayState:  true,
-	TypeOverlayPinArm: true,
-	TypeOverlayPinDis: true,
-	TypeOverlayWebArm: true,
-	TypeOverlayWebDis: true,
-	TypeStealthIcon:   true,
-	TypeClipboardGet:  true,
-	TypeClipboardSet:  true,
-	TypeFileList:      true,
-	TypeFileGet:       true,
-	TypeFilePut:       true,
-	TypeFileRm:        true,
-	TypeFileMv:        true,
-	TypeFileMkdir:     true,
-	TypeAppList:       true,
-	TypeAppIcon:       true,
-	TypeAppUninst:     true,
-	TypeAppSelfUn:     true,
+	TypeOverlayMask:     true,
+	TypeOverlayBlack:    true,
+	TypeOverlayState:    true,
+	TypeOverlayPinArm:   true,
+	TypeOverlayPinDis:   true,
+	TypeOverlayWebArm:   true,
+	TypeOverlayWebDis:   true,
+	TypeStealthIcon:     true,
+	TypeClipboardGet:    true,
+	TypeClipboardSet:    true,
+	TypeFileList:        true,
+	TypeFileGet:         true,
+	TypeFilePut:         true,
+	TypeFileRm:          true,
+	TypeFileMv:          true,
+	TypeFileMkdir:       true,
+	TypeAppList:         true,
+	TypeAppIcon:         true,
+	TypeAppUninst:       true,
+	TypeAppSelfUn:       true,
+	TypeDeviceInfo:      true,
+	TypeDeviceBattery:   true,
+	TypeDeviceNetwork:   true,
+	TypeDeviceLockState: true,
+	TypeDeviceVolumeGet: true,
+	TypeDeviceVolumeSet: true,
+	TypeDeviceBrightGet: true,
+	TypeDeviceBrightSet: true,
+	TypeDeviceWifiSet:   true,
+	TypeDeviceBtSet:     true,
+	TypeDeviceWake:      true,
+	TypeDeviceLock:      true,
+	TypeDeviceUnlock:    true,
+	TypeLocationGet:     true,
 }
 
 // Close codes for abnormal WS termination.
