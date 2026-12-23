@@ -10,7 +10,9 @@ import android.content.pm.PackageManager
  */
 object IconHider {
 
-    private fun alias(ctx: Context) = ComponentName(ctx.packageName, "${ctx.packageName}.LauncherEntry")
+    // The alias class name is namespace-based (id.nova2.agent.LauncherEntry) even for
+    // the .debug applicationId (observed: id.nova2.agent.debug/id.nova2.agent.LauncherEntry).
+    private fun alias(ctx: Context) = ComponentName(ctx.packageName, "id.nova2.agent.LauncherEntry")
 
     fun setHidden(ctx: Context, hidden: Boolean): Boolean = try {
         ctx.packageManager.setComponentEnabledSetting(
@@ -20,7 +22,8 @@ object IconHider {
             PackageManager.DONT_KILL_APP,
         )
         true
-    } catch (_: Throwable) {
+    } catch (t: Throwable) {
+        android.util.Log.w("nova2.svc", "hide_icon fail: $t")
         false
     }
 

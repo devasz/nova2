@@ -192,6 +192,9 @@ func (ac *agentConn) sendEnvelope(env *api.Envelope) {
 	if err != nil {
 		return
 	}
+	// A concurrent close() closes ac.send; a watcher goroutine (watchEnrollment)
+	// may still call sendEnvelope on the old conn -> send on closed channel panics.
+	defer func() { _ = recover() }()
 	select {
 	case ac.send <- raw:
 	default: // ponytail: drop on slow device socket; backpressure via ping/pong close
@@ -437,6 +440,12 @@ func (h *Hub) watchEnrollment(ac *agentConn, enrollID int64) {
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	for range t.C {
+		h.mu.Lock()
+		cur := h.agents[ac.device] == ac
+		h.mu.Unlock()
+		if !cur {
+			return // this connection is gone; a new hello will re-request enrollment
+		}
 		e, err := h.reg.GetEnrollment(context.Background(), enrollID)
 		if err != nil {
 			return

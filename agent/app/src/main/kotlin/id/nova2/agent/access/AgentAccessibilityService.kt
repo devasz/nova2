@@ -86,7 +86,7 @@ class AgentAccessibilityService : AccessibilityService() {
         if (now - lastShotAt < 1000) return null
         lastShotAt = now
         return suspendCancellableCoroutine { cont ->
-            val dispatched = takeScreenshot(
+            takeScreenshot(
                 Display.DEFAULT_DISPLAY,
                 mainExecutor,
                 object : TakeScreenshotCallback {
@@ -101,6 +101,7 @@ class AgentAccessibilityService : AccessibilityService() {
                     }
 
                     override fun onFailure(errorCode: Int) {
+                        android.util.Log.w("nova2.svc", "screenshot fallback fail code=$errorCode")
                         cont.resume(null)
                     }
                 },

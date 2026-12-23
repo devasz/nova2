@@ -44,7 +44,7 @@ else
 fi
 
 # Step 2: provision
-if "$ROOT/deploy/provision.sh" --server "ws://10.0.2.2:8080/gw" "$ANDROID_SERIAL"; then
+if "$ROOT/deploy/provision.sh" --debug --server "ws://10.0.2.2:8080/gw" "$ANDROID_SERIAL"; then
   step_pass "provision"
 else
   step_fail "provision"
@@ -77,9 +77,19 @@ else
   step_fail "send tap command"
 fi
 
-# Step 5: screenshot poll (up to 15s)
+# Step 5: stream start -> when there is no MediaProjection consent the agent
+# answers with the one-shot a11y screenshot fallback.
+if api -X POST -H 'Content-Type: application/json' \
+    -d '{"action":"start","maxFps":10,"maxBitrateKbps":2000}' \
+    "$NOVA2_API/api/v1/devices/$(devid)/stream" >/dev/null; then
+  step_pass "stream start"
+else
+  step_fail "stream start"
+fi
+
+# Step 6: screenshot poll (up to 20s)
 shot=0
-for i in $(seq 1 15); do
+for i in $(seq 1 20); do
   code=$(api -o /tmp/nova2-e2e-shot.jpg -w '%{http_code}' \
     "$NOVA2_API/api/v1/devices/$(devid)/screenshot")
   if [[ "$code" = "200" && -s /tmp/nova2-e2e-shot.jpg ]]; then shot=1; break; fi
@@ -87,16 +97,8 @@ for i in $(seq 1 15); do
 done
 [[ $shot -eq 1 ]] && step_pass "screenshot available" || step_fail "screenshot available"
 
-# Step 6: stream start (and stop again)
-if api -X POST -H 'Content-Type: application/json' \
-    -d '{"action":"start","maxFps":10,"maxBitrateKbps":2000}' \
-    "$NOVA2_API/api/v1/devices/$(devid)/stream" >/dev/null; then
-  step_pass "stream start"
-  api -X POST -H 'Content-Type: application/json' -d '{"action":"stop"}' \
-    "$NOVA2_API/api/v1/devices/$(devid)/stream" >/dev/null || true
-else
-  step_fail "stream start"
-fi
+api -X POST -H 'Content-Type: application/json' -d '{"action":"stop"}' \
+  "$NOVA2_API/api/v1/devices/$(devid)/stream" >/dev/null || true
 
 printf '\n[e2e] summary: %d pass, %d fail, %d skip\n' "$pass" "$fail" "$skip"
 exit $((fail > 0))
