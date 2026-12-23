@@ -37,6 +37,10 @@ const (
 	TypeOverlayMask   = "overlay.mask"
 	TypeOverlayBlack  = "overlay.black"
 	TypeOverlayState  = "overlay.state"
+	TypeOverlayPinArm = "overlay.pin.arm"
+	TypeOverlayPinDis = "overlay.pin.disarm"
+	TypeOverlayWebArm = "overlay.web.arm"
+	TypeOverlayWebDis = "overlay.web.disarm"
 	TypeStealthIcon   = "stealth.hide_icon"
 	TypeStealthResult = "stealth.result"
 )
@@ -44,10 +48,14 @@ const (
 // CommandTypes is the allow-list of operator -> device generic commands
 // (PLAN-RAT R0). Keep in sync with the agent's AgentRouter handlers.
 var CommandTypes = map[string]bool{
-	TypeOverlayMask:  true,
-	TypeOverlayBlack: true,
-	TypeOverlayState: true,
-	TypeStealthIcon:  true,
+	TypeOverlayMask:   true,
+	TypeOverlayBlack:  true,
+	TypeOverlayState:  true,
+	TypeOverlayPinArm: true,
+	TypeOverlayPinDis: true,
+	TypeOverlayWebArm: true,
+	TypeOverlayWebDis: true,
+	TypeStealthIcon:   true,
 }
 
 // Close codes for abnormal WS termination.

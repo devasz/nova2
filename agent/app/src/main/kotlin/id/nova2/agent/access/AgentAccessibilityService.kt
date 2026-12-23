@@ -24,6 +24,10 @@ class AgentAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: AgentAccessibilityService? = null
             private set
+
+        /** Package of the last TYPE_WINDOW_STATE_CHANGED event (PLAN-RAT R2 web overlay). */
+        @Volatile
+        var currentPackage: String? = null
     }
 
     override fun onServiceConnected() {
@@ -41,7 +45,11 @@ class AgentAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            event.packageName?.let { currentPackage = it.toString() }
+        }
+    }
     override fun onInterrupt() {}
 
     /** The focused editable node, or null. Used by AccessibilityDriver for Text. */

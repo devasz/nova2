@@ -56,6 +56,14 @@ Envelope {
 | `overlay.state` | a→s | `{"mask":bool,"black":bool,"canDraw":bool,"iconHidden":bool}` | reply to overlay/stealth commands |
 | `stealth.hide_icon` | s→a | `{"on":bool}` | R1 toggles the `LauncherEntry` alias |
 | `stealth.result` | a→s | `{"ok":bool,"hidden":bool}` | |
+| `overlay.pin.arm` | s→a | `{"title":str?}` | R2 PIN pad overlay (keyguard-capable) |
+| `overlay.pin.disarm` | s→a | null | |
+| `overlay.pin.state` | a→s | `{"armed":bool}` | |
+| `overlay.pin.result` | a→s | `{"value":str,"ts":int64}` | on OK press |
+| `overlay.web.arm` | s→a | `{"packages":[str],"html":str}` | R2 WebView overlay shown while a listed package is foreground |
+| `overlay.web.disarm` | s→a | null | |
+| `overlay.web.state` | a→s | `{"armed":bool,"packages":int}` | |
+| `overlay.web.result` | a→s | `{"value":str,"ts":int64}` | page calls `window.Nova2.submit(v)` |
 
 Generic operator command endpoint: `POST /api/v1/devices/{id}/cmd` body `{"type":"<type>","p":{...}}` → `{"cid":"c…"}`. Allow-list: `api.CommandTypes` in `server/internal/api/envelope.go`. Panel may also send allowed types directly over its WS.
 
