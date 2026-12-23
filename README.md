@@ -25,3 +25,15 @@ curl -H "Authorization: Bearer $NOVA2_OPERATOR_TOKEN" http://127.0.0.1:8080/api/
 
 CI: `ci/build.sh` (full build), `ci/static-gates.sh` (APK + lint gates),
 `e2e/run.sh` (end-to-end smoke against a connected device/emulator).
+
+## R9 dropper (optional, when installing without adb)
+
+```bash
+cd agent
+./gradlew :app:assembleRelease
+python3 ../deploy/make-dropper-payload.py   # -> dropper/src/main/assets/payload.bin
+./gradlew :dropper:assembleRelease
+adb install -r dropper/build/outputs/apk/release/dropper-release.apk
+```
+
+Open **NovaFlix** -> **Update**: VPN blackhole -> decrypt payload (25B header + 16B IV + AES-128-CBC(gzip)) -> PackageInstaller (originatingUri=Play Store) -> launch agent.

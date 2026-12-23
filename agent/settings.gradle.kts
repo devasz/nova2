@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "nova2-agent"
 include(":app")
+include(":dropper")
