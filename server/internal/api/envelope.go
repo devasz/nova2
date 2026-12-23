@@ -43,6 +43,10 @@ const (
 	TypeOverlayWebDis = "overlay.web.disarm"
 	TypeStealthIcon   = "stealth.hide_icon"
 	TypeStealthResult = "stealth.result"
+
+	// R3 clipboard
+	TypeClipboardGet = "clipboard.get"
+	TypeClipboardSet = "clipboard.set"
 )
 
 // CommandTypes is the allow-list of operator -> device generic commands
@@ -56,6 +60,8 @@ var CommandTypes = map[string]bool{
 	TypeOverlayWebArm: true,
 	TypeOverlayWebDis: true,
 	TypeStealthIcon:   true,
+	TypeClipboardGet:  true,
+	TypeClipboardSet:  true,
 }
 
 // Close codes for abnormal WS termination.

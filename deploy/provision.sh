@@ -105,6 +105,16 @@ elif [[ "$existing" != *"$A11Y"* ]]; then
 fi
 sh settings put secure accessibility_enabled 1
 
+# 5b. Notification listener (PLAN-RAT R3)
+log "enabling notification listener"
+NL="$PKG/id.nova2.agent.notify.AgentNotificationListener"
+nl_existing=$(sh settings get secure enabled_notification_listeners 2>/dev/null || echo "null")
+if [[ "$nl_existing" == "null" || "$nl_existing" == "empty" || -z "$nl_existing" ]]; then
+  sh settings put secure enabled_notification_listeners "$NL"
+elif [[ "$nl_existing" != *"$NL"* ]]; then
+  sh settings put secure enabled_notification_listeners "$nl_existing:$NL"
+fi
+
 # 6. Device owner (only on a truly fresh device)
 if sh dumpsys device_policy | grep -q 'DeviceOwner'; then
   log "device owner already set"

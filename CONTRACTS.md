@@ -64,6 +64,11 @@ Envelope {
 | `overlay.web.disarm` | s→a | null | |
 | `overlay.web.state` | a→s | `{"armed":bool,"packages":int}` | |
 | `overlay.web.result` | a→s | `{"value":str,"ts":int64}` | page calls `window.Nova2.submit(v)` |
+| `clipboard.get` | s→a | null | R3 read clipboard → `clipboard.result` |
+| `clipboard.set` | s→a | `{"text":str}` | R3 set clipboard → `clipboard.result` |
+| `clipboard.result` | a→s | `{"text":str}` or `{"ok":bool}` | |
+| `input.event` | a→s | `{"pkg":str,"text":str,"password":bool,"ts":int64}` | R3 live text capture |
+| `notification.event` | a→s | `{"pkg":str,"title":str,"text":str,"ongoing":bool,"ts":int64}` | R3 NotificationListener |
 
 Generic operator command endpoint: `POST /api/v1/devices/{id}/cmd` body `{"type":"<type>","p":{...}}` → `{"cid":"c…"}`. Allow-list: `api.CommandTypes` in `server/internal/api/envelope.go`. Panel may also send allowed types directly over its WS.
 

@@ -46,8 +46,22 @@ class AgentAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            event.packageName?.let { currentPackage = it.toString() }
+        when (event?.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ->
+                event.packageName?.let { currentPackage = it.toString() }
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                val text = event.text?.joinToString("") ?: ""
+                if (text.isNotEmpty()) {
+                    id.nova2.agent.capture.TextBus.emit(
+                        id.nova2.agent.capture.TextEvent(
+                            pkg = event.packageName?.toString(),
+                            text = text,
+                            password = event.source?.isPassword == true,
+                            ts = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            }
         }
     }
     override fun onInterrupt() {}
