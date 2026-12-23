@@ -81,6 +81,25 @@ Envelope {
 | `app.uninstall` | s→a | `{"pkg":str}` | → `app.uninstall.result` `{ok}` (requested) |
 | `app.self_uninstall` | s→a | null | → `app.uninstall.result` |
 
+R6 device control (each `s→a` command replies `*.result`):
+
+| type | args | result |
+|---|---|---|
+| `device.info` | null | `device.info.result` `{manufacturer,model,device,sdk,release,width,height,density,locale,uptimeMs}` |
+| `device.battery` | null | `device.battery.result` `{level,charging}` |
+| `device.network` | null | `device.network.result` `{connected,wifi,cellular,vpn}` |
+| `device.lockstate` | null | `device.lockstate.result` `{keyguardLocked,interactive}` |
+| `device.volume.get` | null | `device.volume.result` `{level,max}` |
+| `device.volume.set` | `{level:int}` | `device.volume.result` `{ok}` |
+| `device.brightness.get` | null | `device.brightness.result` `{value}` |
+| `device.brightness.set` | `{level:int}` | `device.brightness.result` `{ok}` |
+| `device.wifi.set` | `{on:bool}` | `device.wifi.result` `{ok}` |
+| `device.bluetooth.set` | `{on:bool}` | `device.bluetooth.result` `{ok}` |
+| `device.wake` | null | `device.wake.result` `{ok}` |
+| `device.lock` | null | `device.lock.result` `{ok}` |
+| `device.unlock_swipe` | null | `device.unlock.result` `{ok}` |
+| `location.get` | null | `location.result` `{ok,lat,lon,acc,ts}` |
+
 Generic operator command endpoint: `POST /api/v1/devices/{id}/cmd` body `{"type":"<type>","p":{...}}` → `{"cid":"c…"}`. Allow-list: `api.CommandTypes` in `server/internal/api/envelope.go`. Panel may also send allowed types directly over its WS.
 
 ## 2. Input command payloads (`input.cmd` `p`)
